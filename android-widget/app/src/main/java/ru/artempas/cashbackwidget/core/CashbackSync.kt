@@ -4,18 +4,12 @@ import android.content.Context
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
 import ru.artempas.cashbackwidget.widget.CashbackWidget
-import java.util.concurrent.TimeUnit
+import java.net.HttpURLConnection
+import java.net.URL
 
 object CashbackSync {
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .build()
-
     /**
      * Fetches the latest month's categories, keeps the best card per category
      * and asks the home screen widget to redraw. Returns true on success.
@@ -30,19 +24,7 @@ object CashbackSync {
             return false
         }
         return try {
-            val body = withContext(Dispatchers.IO) {
-                val request = Request.Builder()
-                    .url("$baseUrl/api/cashback")
-                    .header("Authorization", "Bearer $token")
-                    .header("Accept", "application/json")
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw IllegalStateException("сервер ответил ${response.code}")
-                    }
-                    response.body.string()
-                }
-            }
+            val body = withContext(Dispatchers.IO) { fetch(baseUrl, token) }
             val json = JSONObject(body)
             val periods = json.optJSONArray("periods")
             if (periods == null || periods.length() == 0) {
@@ -80,6 +62,24 @@ object CashbackSync {
             CashbackStore.saveError(context, e.message ?: e.javaClass.simpleName)
             updateWidget(context)
             false
+        }
+    }
+
+    private fun fetch(baseUrl: String, token: String): String {
+        val connection = URL("$baseUrl/api/cashback").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 20_000
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Accept", "application/json")
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("сервер ответил $code")
+            }
+            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            connection.disconnect()
         }
     }
 
