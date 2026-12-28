@@ -4,6 +4,7 @@ import { useMe } from './api/queries';
 import { Layout } from './components/Layout';
 import { AnomaliesPage } from './pages/AnomaliesPage';
 import { CalendarPage } from './pages/CalendarPage';
+import { CashbackPage } from './pages/CashbackPage';
 import { DynamicsPage } from './pages/DynamicsPage';
 import { FlowPage } from './pages/FlowPage';
 import { ImportPage } from './pages/ImportPage';
@@ -50,6 +51,7 @@ export function App() {
         <Route path="anomalies" element={<AnomaliesPage />} />
         <Route path="income" element={<IncomePage />} />
         <Route path="transactions" element={<TransactionsPage />} />
+        <Route path="cashback" element={<CashbackPage />} />
         <Route path="import" element={<ImportPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>

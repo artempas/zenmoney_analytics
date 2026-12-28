@@ -5,6 +5,8 @@ import {
   Button,
   Card,
   Checkbox,
+  Code,
+  CopyButton,
   Group,
   MultiSelect,
   PasswordInput,
@@ -21,9 +23,23 @@ import {
 import { notifications } from '@mantine/notifications';
 import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
-import { IconCheck, IconFingerprint, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
+import {
+  IconCheck,
+  IconCopy,
+  IconFingerprint,
+  IconPencil,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Account, PasskeyInfo, Settings, SettingsResponse } from '@zm/shared';
+import type {
+  Account,
+  ApiTokenCreated,
+  ApiTokenInfo,
+  PasskeyInfo,
+  Settings,
+  SettingsResponse,
+} from '@zm/shared';
 import { api } from '../api/client';
 import { PageLoader } from '../components/ui';
 
@@ -33,6 +49,7 @@ export function SettingsPage() {
       <Title order={2}>Настройки</Title>
       <RulesCard />
       <AccountsCard />
+      <McpCard />
       <PasskeysCard />
       <PasswordCard />
     </Stack>
@@ -223,6 +240,159 @@ function AccountsCard() {
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
+      )}
+    </Card>
+  );
+}
+
+function McpCard() {
+  const queryClient = useQueryClient();
+  const tokens = useQuery({
+    queryKey: ['tokens'],
+    queryFn: () => api<ApiTokenInfo[]>('/api/tokens'),
+  });
+  const [name, setName] = useState('');
+  const [created, setCreated] = useState<ApiTokenCreated | null>(null);
+  const create = useMutation({
+    mutationFn: () => api<ApiTokenCreated>('/api/tokens', { method: 'POST', body: { name } }),
+    onSuccess: async (t) => {
+      setCreated(t);
+      setName('');
+      await queryClient.invalidateQueries({ queryKey: ['tokens'] });
+    },
+    onError: (e) => notifications.show({ message: (e as Error).message, color: 'red' }),
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => api(`/api/tokens/${id}`, { method: 'DELETE' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['tokens'] });
+      notifications.show({ message: 'Токен отозван', color: 'brand' });
+    },
+    onError: (e) => notifications.show({ message: (e as Error).message, color: 'red' }),
+  });
+  const mcpUrl = `${window.location.origin}/mcp`;
+
+  return (
+    <Card>
+      <Title order={4}>Доступ по MCP</Title>
+      <Text size="sm" c="dimmed" mb="md">
+        ИИ-агент разбирает скриншоты категорий кэшбэка и сохраняет их в приложение через MCP-сервер.
+        Каждый токен даёт доступ к данным только вашего аккаунта.
+      </Text>
+      <Stack gap="xs" mb="md">
+        <Text size="sm" fw={500}>
+          Адрес MCP-сервера (Streamable HTTP)
+        </Text>
+        <Group gap="xs" wrap="nowrap">
+          <Code block style={{ flex: 1 }}>
+            {mcpUrl}
+          </Code>
+          <CopyButton value={mcpUrl}>
+            {({ copied, copy }) => (
+              <Tooltip label={copied ? 'Скопировано' : 'Скопировать'}>
+                <ActionIcon variant="light" onClick={copy} aria-label="Скопировать адрес">
+                  {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                </ActionIcon>
+              </Tooltip>
+            )}
+          </CopyButton>
+        </Group>
+      </Stack>
+
+      {created && (
+        <Alert color="brand" mb="md" withCloseButton onClose={() => setCreated(null)}>
+          <Text size="sm" fw={500} mb={4}>
+            Токен «{created.name}» создан. Скопируйте его сейчас — больше он показан не будет.
+          </Text>
+          <Group gap="xs" wrap="nowrap">
+            <Code block style={{ flex: 1 }}>
+              {created.token}
+            </Code>
+            <CopyButton value={created.token}>
+              {({ copied, copy }) => (
+                <Tooltip label={copied ? 'Скопировано' : 'Скопировать'}>
+                  <ActionIcon variant="light" onClick={copy} aria-label="Скопировать токен">
+                    {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </CopyButton>
+          </Group>
+        </Alert>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) create.mutate();
+        }}
+      >
+        <Group align="flex-end" mb="md" wrap="wrap">
+          <TextInput
+            label="Название токена"
+            placeholder="Например, агент разбора кэшбэка"
+            value={name}
+            onChange={(e) => setName(e.currentTarget.value)}
+            maxLength={100}
+            w={280}
+          />
+          <Button type="submit" loading={create.isPending} disabled={!name.trim()}>
+            Создать токен
+          </Button>
+        </Group>
+      </form>
+
+      {tokens.data?.length ? (
+        <Table verticalSpacing="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Токен</Table.Th>
+              <Table.Th>Создан</Table.Th>
+              <Table.Th>Использован</Table.Th>
+              <Table.Th w={60} />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {tokens.data.map((t) => (
+              <Table.Tr key={t.id}>
+                <Table.Td>
+                  <Text size="sm">{t.name}</Text>
+                  <Text size="xs" c="dimmed" ff="monospace">
+                    {t.prefix}…
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="xs" c="dimmed">
+                    {new Date(t.createdAt).toLocaleDateString('ru-RU')}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="xs" c="dimmed">
+                    {t.lastUsedAt
+                      ? new Date(t.lastUsedAt).toLocaleDateString('ru-RU')
+                      : 'ещё не использован'}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Tooltip label="Отозвать">
+                    <ActionIcon
+                      variant="subtle"
+                      color="red"
+                      onClick={() => remove.mutate(t.id)}
+                      aria-label="Отозвать токен"
+                    >
+                      <IconTrash size={16} />
+                    </ActionIcon>
+                  </Tooltip>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      ) : (
+        <Text size="sm" c="dimmed">
+          Токенов пока нет. Без токена MCP-сервер недоступен.
+        </Text>
       )}
     </Card>
   );

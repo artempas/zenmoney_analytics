@@ -239,6 +239,51 @@ export interface IncomeData {
   passiveByAccount: { account: string; amount: number }[];
 }
 
+export interface CashbackCategory {
+  id: number;
+  name: string;
+  /** Cashback rate in percent (1.5 means 1.5%). */
+  percent: number;
+  /** Maximum payout per month in currency units, if the bank caps it. */
+  maxAmount: number | null;
+  /** Free-form qualifier, e.g. "в Городе", "только на Туту". */
+  note: string | null;
+}
+
+export interface CashbackSnapshot {
+  id: number;
+  cardId: number;
+  bank: string;
+  cardName: string;
+  /** Month the categories apply to (YYYY-MM). */
+  period: string;
+  source: string | null;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+  categories: CashbackCategory[];
+}
+
+export interface CashbackResponse {
+  /** All months that have at least one snapshot, newest first. */
+  periods: string[];
+  snapshots: CashbackSnapshot[];
+}
+
+export interface ApiTokenInfo {
+  id: number;
+  name: string;
+  /** First characters of the token, to tell tokens apart. */
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface ApiTokenCreated extends ApiTokenInfo {
+  /** Full token; returned only once at creation time. */
+  token: string;
+}
+
 export interface ApiError {
   error: string;
 }

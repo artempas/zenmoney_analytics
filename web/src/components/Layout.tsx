@@ -15,6 +15,7 @@ import {
   IconCalendarStats,
   IconChartBar,
   IconChartSankey,
+  IconCreditCard,
   IconFileImport,
   IconLayoutDashboard,
   IconListDetails,
@@ -42,6 +43,7 @@ const DASHBOARDS = [
 
 const DATA = [
   { to: '/transactions', label: 'Транзакции', icon: IconListDetails },
+  { to: '/cashback', label: 'Кэшбэк по картам', icon: IconCreditCard },
   { to: '/import', label: 'Загрузка выгрузки', icon: IconFileImport },
   { to: '/settings', label: 'Настройки', icon: IconSettings },
 ];
