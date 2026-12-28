@@ -347,6 +347,60 @@ describe('cashback via MCP', () => {
     expect(delMissing.statusCode).toBe(404);
   });
 
+  it('allows read-only Bearer token access to cashback (for widgets and scripts)', async () => {
+    const t = await createLoggedIn({ ALLOW_REGISTRATION: 'true' });
+    const { token } = await createToken(t, 'widget');
+    const saved = await callTool(t.app, token, 'save_cashback', {
+      bank: 'Т-Банк',
+      card: 'Black',
+      period: '2026-01',
+      categories: [{ name: 'Супермаркеты', percent: 5 }],
+    });
+    const snapshotId = (saved.json as { snapshotId: number }).snapshotId;
+
+    const withToken = await t.app.inject({
+      method: 'GET',
+      url: '/api/cashback?period=2026-01',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(withToken.statusCode).toBe(200);
+    const data = withToken.json() as CashbackResponse;
+    expect(data.snapshots).toHaveLength(1);
+    expect(data.snapshots[0]!.categories[0]!.name).toBe('Супермаркеты');
+
+    const badToken = await t.app.inject({
+      method: 'GET',
+      url: '/api/cashback',
+      headers: { authorization: 'Bearer zmcp_wrong' },
+    });
+    expect(badToken.statusCode).toBe(401);
+
+    // The token must not grant write access.
+    const deleteWithToken = await t.app.inject({
+      method: 'DELETE',
+      url: `/api/cashback/snapshots/${snapshotId}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(deleteWithToken.statusCode).toBe(401);
+
+    // An MCP token of another user sees only that user's data.
+    const other = await register(t.app, 'other@example.com');
+    expect(other.res.statusCode).toBe(200);
+    const otherTokenRes = await t.app.inject({
+      method: 'POST',
+      url: '/api/tokens',
+      headers: { cookie: other.cookie },
+      payload: { name: 'other widget' },
+    });
+    const otherToken = (otherTokenRes.json() as ApiTokenCreated).token;
+    const otherCashback = await t.app.inject({
+      method: 'GET',
+      url: '/api/cashback',
+      headers: { authorization: `Bearer ${otherToken}` },
+    });
+    expect(otherCashback.json()).toEqual({ periods: [], snapshots: [] });
+  });
+
   it('requires login for the cashback and token APIs', async () => {
     const { app } = await createTestApp();
     for (const [method, url] of [

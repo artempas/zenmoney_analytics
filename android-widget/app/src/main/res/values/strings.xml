@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Кэшбэк</string>
+    <string name="widget_label">Кэшбэк по картам</string>
+    <string name="widget_description">Лучшие категории кэшбэка по вашим картам за текущий месяц</string>
+</resources>
