@@ -12,9 +12,12 @@ import type { Db } from './db/index.js';
 import { HttpError } from './http.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { authRoutes } from './routes/auth.js';
+import { cashbackRoutes } from './routes/cashback.js';
 import { importRoutes } from './routes/imports.js';
+import { mcpRoutes } from './routes/mcp.js';
 import { passkeyRoutes } from './routes/passkeys.js';
 import { settingsRoutes } from './routes/settings.js';
+import { tokenRoutes } from './routes/tokens.js';
 import { transactionRoutes } from './routes/transactions.js';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -110,7 +113,10 @@ export async function buildApp(
   await app.register(importRoutes, { db });
   await app.register(transactionRoutes, { db });
   await app.register(settingsRoutes, { db });
+  await app.register(cashbackRoutes, { db });
+  await app.register(tokenRoutes, { db });
   await app.register(analyticsRoutes, { db, now: opts.now ?? (() => new Date()) });
+  await app.register(mcpRoutes, { db, now: opts.now ?? (() => new Date()) });
 
   const webDist = config.webDist;
   const hasWeb = webDist !== null && fs.existsSync(path.join(webDist, 'index.html'));
