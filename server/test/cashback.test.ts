@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { CashbackResponse, ApiTokenCreated } from '@zm/shared';
+import type { CashbackResponse, ApiTokenCreated, WidgetCashbackResponse } from '@zm/shared';
 import { describe, expect, it } from 'vitest';
 import { createLoggedIn, createTestApp, register } from './helpers.js';
 
@@ -399,6 +399,56 @@ describe('cashback via MCP', () => {
       headers: { authorization: `Bearer ${otherToken}` },
     });
     expect(otherCashback.json()).toEqual({ periods: [], snapshots: [] });
+  });
+
+  it('returns a compact widget feed with the best card per category', async () => {
+    const t = await createLoggedIn();
+    const { token } = await createToken(t, 'kwgt');
+    await callTool(t.app, token, 'save_cashback', {
+      bank: 'Т-Банк',
+      card: 'Black',
+      period: '2026-01',
+      categories: [
+        { name: 'Супермаркеты', percent: 5 },
+        { name: 'Аптеки', percent: 1.5 },
+      ],
+    });
+    await callTool(t.app, token, 'save_cashback', {
+      bank: 'Яндекс Банк',
+      card: 'Пэй',
+      period: '2026-01',
+      categories: [
+        { name: 'Супермаркеты', percent: 7, note: 'до 3000 ₽' },
+        { name: 'Такси', percent: 3 },
+      ],
+    });
+
+    const res = await t.app.inject({
+      method: 'GET',
+      url: '/api/widget/cashback',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(200);
+    const feed = res.json() as WidgetCashbackResponse;
+    expect(feed.period).toBe('2026-01');
+    expect(feed.periodLabel).toBe('Январь 2026');
+    expect(feed.rows.map((r) => [r.category, r.percentText, r.bank])).toEqual([
+      ['Супермаркеты', '7%', 'Яндекс Банк'],
+      ['Такси', '3%', 'Яндекс Банк'],
+      ['Аптеки', '1,5%', 'Т-Банк'],
+    ]);
+    expect(feed.rows[0]!.line).toBe('Супермаркеты — 7% · Яндекс Банк');
+    expect(feed.rows[0]!.note).toBe('до 3000 ₽');
+
+    const limited = await t.app.inject({
+      method: 'GET',
+      url: '/api/widget/cashback?limit=1',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect((limited.json() as WidgetCashbackResponse).rows).toHaveLength(1);
+
+    const noAuth = await t.app.inject({ method: 'GET', url: '/api/widget/cashback' });
+    expect(noAuth.statusCode).toBe(401);
   });
 
   it('requires login for the cashback and token APIs', async () => {

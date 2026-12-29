@@ -287,3 +287,23 @@ export interface ApiTokenCreated extends ApiTokenInfo {
 export interface ApiError {
   error: string;
 }
+
+/** One line of the compact widget feed: the best card for a category in the month. */
+export interface WidgetCashbackRow {
+  category: string;
+  percent: number;
+  percentText: string;
+  bank: string;
+  cardName: string;
+  note: string | null;
+  /** Ready-to-show line, e.g. "Супермаркеты — 17% · Т-Банк". */
+  line: string;
+}
+
+export interface WidgetCashbackResponse {
+  /** Month the rows belong to (YYYY-MM); null while no categories are stored. */
+  period: string | null;
+  /** Human-readable month, e.g. "Январь 2027". */
+  periodLabel: string | null;
+  rows: WidgetCashbackRow[];
+}
